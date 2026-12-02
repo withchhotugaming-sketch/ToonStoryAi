@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ToonStory AI</title>
+<style>
+:root{--bg:#101225;--panel:#1c2038;--purple:#9274ff;--muted:#b9bdd2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px system-ui;padding:18px}
+.brand{color:#a993ff;font-weight:900;letter-spacing:2px;font-size:12px}
+h1{font-size:27px;line-height:1.1;margin:8px 0}.muted{color:var(--muted);font-size:13px}
+.card{background:var(--panel);border:1px solid #303653;border-radius:18px;padding:15px;margin:15px 0}
+label{display:block;font-weight:700;margin-bottom:9px}
+textarea{width:100%;min-height:135px;background:#11152a;color:white;border:1px solid #485071;border-radius:12px;padding:12px;font:15px system-ui;resize:vertical}
+button{border:0;border-radius:12px;background:var(--purple);color:white;font-weight:800;padding:13px 15px;font-size:14px}
+button.secondary{background:#303653}button:disabled{opacity:.5}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions button{flex:1}
+canvas{width:100%;aspect-ratio:16/9;background:#b8dfff;border-radius:12px;display:block}
+.scene{background:#262b47;border-radius:12px;padding:12px;margin:8px 0}
+.scene b{color:#a993ff;font-size:12px}
+.pill{display:inline-block;background:#2e3151;border-radius:20px;padding:6px 10px;font-size:12px;margin:3px}
+#status{color:#c8c2ff;min-height:22px;font-size:13px}
+</style></head>
+<body>
+<div class="brand">TOONSTORY AI</div>
+<h1>Turn your script into a cartoon story.</h1>
+<div class="muted">Free starter • 2D cartoon • Hinglish voice • 1080p canvas export</div>
+<div class="card">
+<label for="script">YOUR SCRIPT</label>
+<textarea id="script" placeholder="Yahan apni Hinglish story paste karo... Har scene ek sentence ya nayi line ho sakti hai."></textarea>
+<div class="actions"><button onclick="makeScenes()">Create scenes</button><button class="secondary" onclick="sample()">Try sample</button></div>
+</div>
+<div class="card">
+<label>VIDEO PREVIEW</label>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<div class="actions">
+<button onclick="playStory()">▶ Play animation</button>
+<button class="secondary" onclick="stopStory()">Stop</button>
+</div>
+<div class="actions">
+<button onclick="speakCurrent()">🔊 Hinglish voice</button>
+<button class="secondary" onclick="stopVoice()">Stop voice</button>
+</div>
+<div class="actions"><button id="exportBtn" onclick="exportVideo()">Export 1080p video</button></div>
+<div id="status">Paste a script, then tap Create scenes.</div>
+</div>
+<div class="card">
+<label>VIDEO SETTINGS</label>
+<span class="pill">2D Cartoon</span><span class="pill">1920 × 1080</span><span class="pill">Hinglish TTS</span><span class="pill">WebM export</span>
+<p class="muted">Voice playback uses speech voices available on your Android device. The first free export is silent animation; voice/audio mixing and MP4 encoding need a media-rendering backend.</p>
+</div>
+<div class="card"><label>STORYBOARD</label><div id="storyboard" class="muted">Your scenes will appear here.</div></div>
+<script>
+const canvas=document.getElementById('stage'),ctx=canvas.getContext('2d');
+let scenes=[],sceneIndex=0,raf=null,started=0,recorder=null,chunks=[];
+function sample(){document.getElementById('script').value="Ravi ek chhote se gaon mein rehta tha. Ek raat usne purane ghar se ajeeb awaaz suni. Darte darte woh ghar ke andar gaya. Wahan usse ek purani diary mili. Diary mein uske parivaar ka ek chhupa hua raaz likha tha.";makeScenes()}
+function makeScenes(){
+ const raw=document.getElementById('script').value.trim();
+ scenes=raw.split(/\n+|(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean);
+ sceneIndex=0;renderList();drawScene(0);
+ document.getElementById('status').textContent=scenes.length?scenes.length+" scenes ready. Play animation or export.":"Pehle apni story script paste karo.";
+}
+function renderList(){
+ const el=document.getElementById('storyboard');
+ el.innerHTML=scenes.length?scenes.map((s,i)=>`<div class="scene"><b>SCENE ${i+1}</b><div>${escapeHtml(s)}</div></div>`).join(''):"Your scenes will appear here.";
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function drawScene(i,t=0){
+ const s=scenes[i]||"Your cartoon story starts here!";
+ const w=1920,h=1080;
+ let night=/raat|night|dark|andhera|midnight/i.test(s);
+ let g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,night?'#172044':'#72c8ff');g.addColorStop(1,night?'#45416f':'#e4f5ff');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ // moon/sun and hills
+ ctx.fillStyle=night?'#fff0b2':'#ffe18a';ctx.beginPath();ctx.arc(1570,210,95,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=night?'#27365a':'#68b982';ctx.beginPath();ctx.moveTo(0,770);ctx.quadraticCurveTo(400,500,850,790);ctx.quadraticCurveTo(1350,500,1920,760);ctx.lineTo(1920,1080);ctx.lineTo(0,1080);ctx.fill();
+ // house
+ rounded(1120,480,470,390,22,'#f2b66d');ctx.fillStyle='#814c60';ctx.beginPath();ctx.moveTo(1060,500);ctx.lineTo(1355,270);ctx.lineTo(1650,500);ctx.closePath();ctx.fill();
+ rounded(1290,640,130,230,12,'#68445b');rounded(1160,560,105,110,8,'#b5e8ff');rounded(1450,560,105,110,8,'#b5e8ff');
+ // walking cartoon character
+ let x=430+Math.sin(t/420)*90,y=690+Math.sin(t/190)*10;
+ ctx.fillStyle='#f5c49c';ctx.beginPath();ctx.arc(x,y-180,105,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#30243c';ctx.beginPath();ctx.arc(x,y-220,108,Math.PI,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#222';ctx.beginPath();ctx.arc(x-35,y-185,11,0,Math.PI*2);ctx.arc(x+35,y-185,11,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#9d4553';ctx.lineWidth=10;ctx.beginPath();ctx.arc(x,y-145,35,0.1,Math.PI-0.1);ctx.stroke();
+ rounded(x-95,y-70,190,250,65,'#6b63d9');
+ ctx.strokeStyle='#f5c49c';ctx.lineWidth=36;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x-70,y-10);ctx.lineTo(x-145,y+75+Math.sin(t/160)*35);ctx.moveTo(x+70,y-10);ctx.lineTo(x+140,y+60-Math.sin(t/160)*35);ctx.stroke();
+ ctx.strokeStyle='#34304d';ctx.lineWidth=48;ctx.beginPath();ctx.moveTo(x-45,y+170);ctx.lineTo(x-70,y+260);ctx.moveTo(x+45,y+170);ctx.lineTo(x+75,y+260);ctx.stroke();
+ // caption panel
+ rounded(90,865,1740,145,30,'rgba(12,17,39,.82)');
+ ctx.fillStyle='white';ctx.font='bold 48px system-ui';wrapText(s,145,925,1630,58,2);
+ ctx.fillStyle='#d4ccff';ctx.font='28px system-ui';ctx.fillText('TOONSTORY AI  •  SCENE '+(i+1)+' / '+Math.max(scenes.length,1),145,1055);
+}
+function wrapText(text,x,y,maxWidth,lineHeight,maxLines){
+ let words=text.split(' '),line='',lines=[];
+ for(let n=0;n<words.length;n++){let test=line+words[n]+' ';if(ctx.measureText(test).width>maxWidth&&line){lines.push(line.trim());line=words[n]+' '}else line=test}
+ if(line)lines.push(line.trim());lines=lines.slice(0,maxLines);
+ lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lineHeight));
+}
+function playStory(){
+ if(!scenes.length)makeScenes();if(!scenes.length)return;
+ stopStory();started=performance.now();let duration=4800;
+ function tick(now){let elapsed=now-started;sceneIndex=Math.min(Math.floor(elapsed/duration),scenes.length-1);drawScene(sceneIndex,elapsed);
+ if(elapsed<(scenes.length*duration))raf=requestAnimationFrame(tick);else{drawScene(scenes.length-1,0);document.getElementById('status').textContent="Animation preview complete."}}
+ raf=requestAnimationFrame(tick);
+}
+function stopStory(){if(raf)cancelAnimationFrame(raf);raf=null}
+function currentSpeechText(){return scenes[sceneIndex]||scenes[0]||""}
+function speakCurrent(){
+ const text=currentSpeechText();if(!text){document.getElementById('status').textContent="Create scenes first.";return}
+ if(!('speechSynthesis'in window)){document.getElementById('status').textContent="Speech synthesis not available on this device.";return}
+ speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.rate=.92;
+ const vs=speechSynthesis.getVoices();const v=vs.find(x=>/hi-IN/i.test(x.lang))||vs.find(x=>/en-IN/i.test(x.lang));if(v)u.voice=v;
+ speechSynthesis.speak(u);document.getElementById('status').textContent="Playing available Hindi/Indian voice. Voice may vary by device.";
+}
+function stopVoice(){if('speechSynthesis'in window)speechSynthesis.cancel()}
+async function exportVideo(){
+ if(!scenes.length)makeScenes();if(!scenes.length)return;
+ if(!canvas.captureStream||!window.MediaRecorder){document.getElementById('status').textContent="Video export is not supported by this Android WebView.";return}
+ const btn=document.getElementById('exportBtn');btn.disabled=true;
+ document.getElementById('status').textContent="Rendering 1080p animation... keep app open.";
+ stopStory();let stream=canvas.captureStream(24);chunks=[];
+ let mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
+ try{recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000})}
+ catch(e){document.getElementById('status').textContent="Recorder error: "+e.message;btn.disabled=false;return}
+ recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ recorder.onstop=async()=>{
+   stream.getTracks().forEach(t=>t.stop());
+   const blob=new Blob(chunks,{type:'video/webm'});const reader=new FileReader();
+   reader.onloadend=()=>{const b64=String(reader.result).split(',')[1];if(window.AndroidFiles){AndroidFiles.saveVideo(b64,'ToonStory_'+Date.now()+'.webm')}else{let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ToonStory.webm';a.click()}};
+   reader.readAsDataURL(blob);btn.disabled=false;
+   document.getElementById('status').textContent="Export finished. Saving video...";
+ };
+ recorder.start(500);let idx=0;
+ function frame(){drawScene(idx,performance.now());idx++;if(idx<scenes.length){setTimeout(frame,4800)}else{setTimeout(()=>recorder.state==='recording'&&recorder.stop(),1000)}}
+ frame();
+}
+drawScene(0);
+</script></body></html>
